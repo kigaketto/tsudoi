@@ -1,0 +1,131 @@
+# 📌 リリースワークフロー（タグpush起点: テスト→成果物→SHA256SUMS→Release作成）
+# 💡 手動実行では既存タグを指定し、実機未確認ならプレリリースとして出す
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "対象タグ（例: v0.2.0。署名付きタグを先にpushしておく）"
+        required: true
+        type: string
+      prerelease:
+        description: "プレリリースとして出す（実機未確認のとき）"
+        required: false
+        default: true
+        type: boolean
+
+# 🔐 既定は読み取りのみ。書き込みはReleaseジョブだけに絞る
+permissions:
+  contents: read
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ inputs.tag || github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      # 💡 タグとpackage.jsonのversionが一致するか確認する
+      - name: 版の一致確認
+        shell: bash
+        run: |
+          base="${TAG#v}"; base="${base%%-*}"
+          ver="$(python3 -c 'import json; print(json.load(open("package.json"))["version"])')"
+          if [ "$ver" != "$base" ]; then
+            echo "::error::タグ $TAG と package.json の version $ver が一致しません"
+            exit 1
+          fi
+
+      # 🧪 テスト
+      - name: テスト
+        run: npm test
+
+      # 📦 オフラインHTML一式をZIPに梱包する
+      - name: 成果物の梱包
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import os, pathlib, zipfile
+          base = os.environ["TAG"].lstrip("v").split("-")[0]
+          root = f"kigaketto-tsudoi-{base}"
+          assets = pathlib.Path("release-assets"); assets.mkdir(exist_ok=True)
+          with zipfile.ZipFile(assets / f"{root}.zip", "w", zipfile.ZIP_DEFLATED) as z:
+              for name in ["index.html", "logic.js", "package.json", "README.md", "LICENSE", "CHANGELOG.md"]:
+                  z.write(name, f"{root}/{name}")
+          PY
+      # 📝 Release本文を作る（先頭に実機確認・本番反映を明記し、CHANGELOG該当節を転記）
+      - name: Release本文の生成
+        shell: bash
+        env:
+          EXTRA_NOTES: |
+            実機確認にはブラウザでの目視確認を含みます。
+            検証: 添付のSHA256SUMSでファイルのハッシュを確認できます。
+        run: |
+          python3 - <<'PY'
+          import os, re, sys
+          tag = os.environ["TAG"]
+          base = tag.lstrip("v").split("-")[0]
+          text = open("CHANGELOG.md", encoding="utf-8").read()
+          m = re.search(rf"^## v?{re.escape(base)}(?:\s|（|$).*?\n(.*?)(?=^## |\Z)", text, re.M | re.S)
+          if not m:
+              sys.exit(f"CHANGELOG.md に v{base} の節がありません")
+          lines = ["実機確認: 未実施", "本番反映: 対象外（配布物のみ）"]
+          extra = os.environ.get("EXTRA_NOTES", "").strip()
+          if extra:
+              lines += extra.splitlines()
+          lines += ["", "## 変更内容", "", m.group(1).strip(), ""]
+          open("release-notes.md", "w", encoding="utf-8").write("\n".join(lines))
+          PY
+      # 🔐 成果物のSHA256SUMSを作る
+      - name: SHA256SUMSの生成
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import hashlib, pathlib
+          assets = pathlib.Path("release-assets")
+          lines = []
+          for p in sorted(assets.iterdir()):
+              if p.name == "SHA256SUMS":
+                  continue
+              lines.append(f"{hashlib.sha256(p.read_bytes()).hexdigest()}  {p.name}")
+          (assets / "SHA256SUMS").write_text("\n".join(lines) + "\n", encoding="utf-8")
+          print("\n".join(lines))
+          PY
+
+      # 🚀 Releaseを作成する（タグにハイフンがあればプレリリース。既存Releaseへは添付差し替え）
+      - name: Releaseの作成
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_PRERELEASE: ${{ inputs.prerelease }}
+        run: |
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            pre="$INPUT_PRERELEASE"
+          elif [[ "$TAG" == *-* ]]; then
+            pre="true"
+          else
+            pre="false"
+          fi
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" release-assets/* --clobber
+            gh release edit "$TAG" --notes-file release-notes.md --prerelease="$pre"
+          elif [ "$pre" = "true" ]; then
+            gh release create "$TAG" release-assets/* --verify-tag --prerelease \
+              --title "$TAG" --notes-file release-notes.md
+          else
+            gh release create "$TAG" release-assets/* --verify-tag \
+              --title "$TAG" --notes-file release-notes.md
+          fi
