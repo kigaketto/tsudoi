@@ -1,0 +1,10 @@
+{
+  "description": "きがけっと つどい（Kigaketto Tsudoi）: Discord運営・配信・創作の小さな道具10点セット",
+  "license": "MIT",
+  "name": "kigaketto-tsudoi",
+  "private": true,
+  "scripts": {
+    "test": "node --test \"test/*.test.js\""
+  },
+  "version": "0.1.0"
+}

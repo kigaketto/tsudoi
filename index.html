@@ -1,0 +1,893 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>きがけっと つどい（Kigaketto Tsudoi） v0.1.0</title>
+<style>
+/* 📌 全体の配色とレイアウト */
+:root {
+  --bg: #1e1f22;
+  --panel: #2b2d31;
+  --panel-2: #313338;
+  --text: #f2f3f5;
+  --muted: #b5bac1;
+  --accent: #5865f2;
+  --accent-2: #57f287;
+  --danger: #ed4245;
+  --warn: #fee75c;
+  --border: #3f4147;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Noto Sans JP", sans-serif;
+  line-height: 1.6;
+}
+header {
+  padding: 20px 24px 8px;
+  max-width: 1180px;
+  margin: 0 auto;
+}
+h1 { font-size: 26px; margin: 0 0 4px; }
+h2 { font-size: 20px; margin: 0 0 6px; }
+h3 { font-size: 16px; margin: 18px 0 8px; }
+.lead { color: var(--muted); margin: 0 0 12px; }
+main { max-width: 1180px; margin: 0 auto; padding: 0 24px 40px; }
+
+/* 📌 タブ切り替え */
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 12px 0 16px;
+}
+.tabs button {
+  background: var(--panel);
+  color: var(--muted);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 7px 14px;
+  cursor: pointer;
+  font-size: 14px;
+}
+.tabs button.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+section.panel {
+  display: none;
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 22px;
+}
+section.panel.active { display: block; }
+
+/* 📌 フォーム部品 */
+label { display: block; font-size: 14px; color: var(--muted); margin: 12px 0 4px; }
+input[type="text"], input[type="url"], input[type="password"], input[type="number"],
+input[type="datetime-local"], input[type="color"], select, textarea {
+  width: 100%;
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 9px 11px;
+  font-size: 15px;
+  font-family: inherit;
+}
+textarea { min-height: 110px; resize: vertical; }
+input[type="color"] { height: 44px; padding: 4px; }
+button.action {
+  background: var(--accent);
+  color: #fff;
+  border: none;
+  border-radius: 8px;
+  padding: 9px 18px;
+  font-size: 15px;
+  cursor: pointer;
+  margin: 14px 8px 0 0;
+}
+button.sub {
+  background: var(--panel);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 8px 14px;
+  cursor: pointer;
+  margin: 14px 8px 0 0;
+}
+button.small { padding: 4px 10px; font-size: 13px; margin: 0; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 20px; }
+.grid3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 0 20px; }
+@media (max-width: 760px) {
+  .grid2, .grid3 { grid-template-columns: 1fr; }
+  section.panel { padding: 16px; }
+}
+.note { color: var(--muted); font-size: 14px; }
+.warn-box {
+  background: rgba(254, 231, 92, 0.12);
+  border: 1px solid var(--warn);
+  color: #fff3b0;
+  border-radius: 10px;
+  padding: 12px 14px;
+  margin: 14px 0;
+  font-size: 14px;
+}
+.result { margin-top: 18px; }
+code, .mono { font-family: Consolas, "Courier New", monospace; }
+pre {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 14px;
+  overflow-x: auto;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 14px; }
+th, td { border-bottom: 1px solid var(--border); padding: 7px 8px; text-align: left; vertical-align: middle; }
+th { color: var(--muted); font-weight: 600; }
+.ok { color: var(--accent-2); font-weight: 700; }
+.ng { color: var(--danger); font-weight: 700; }
+.badge {
+  display: inline-block;
+  border-radius: 999px;
+  padding: 1px 10px;
+  font-size: 13px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  margin-right: 6px;
+}
+.copy-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border);
+}
+.copy-row .grow { flex: 1; min-width: 220px; }
+
+/* 📌 Embed プレビュー */
+.embed-preview {
+  background: #2b2d31;
+  border-left: 4px solid var(--accent);
+  border-radius: 6px;
+  padding: 14px 16px;
+  max-width: 560px;
+}
+.embed-author { font-size: 13px; font-weight: 700; margin-bottom: 6px; }
+.embed-title { font-weight: 700; margin-bottom: 6px; }
+.embed-desc { white-space: pre-wrap; font-size: 14px; }
+.embed-fields { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 10px; }
+.embed-field { min-width: 140px; }
+.embed-field.inline { flex: 1 1 30%; }
+.embed-field .fname { font-weight: 700; font-size: 13px; }
+.embed-field .fvalue { font-size: 14px; white-space: pre-wrap; }
+.embed-footer { font-size: 12px; color: var(--muted); margin-top: 12px; }
+.embed-image { max-width: 100%; border-radius: 6px; margin-top: 10px; }
+
+/* 📌 ロール色カード */
+.color-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; margin-top: 14px; }
+.color-card { border-radius: 12px; padding: 16px; border: 1px solid var(--border); }
+.color-card .sample-name { font-size: 20px; font-weight: 800; }
+.swatch {
+  display: inline-block;
+  width: 22px; height: 22px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  vertical-align: middle;
+  margin-right: 8px;
+}
+
+/* 📌 ミュート表示 */
+.mute-display {
+  text-align: center;
+  border-radius: 16px;
+  padding: 44px 16px;
+  margin-top: 16px;
+  border: 3px solid var(--border);
+  transition: background 0.15s, border-color 0.15s;
+}
+.mute-display.live { background: rgba(87, 242, 135, 0.14); border-color: var(--accent-2); }
+.mute-display.muted { background: rgba(237, 66, 69, 0.18); border-color: var(--danger); }
+.mute-display .big { font-size: 56px; font-weight: 900; letter-spacing: 0.04em; }
+.mute-display .sub-text { color: var(--muted); }
+
+/* 📌 フォント比較 */
+.font-card {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 14px 16px;
+  margin-top: 12px;
+}
+.font-card .font-name { color: var(--muted); font-size: 13px; margin-bottom: 6px; }
+.font-card .font-sample { word-break: break-all; }
+
+/* 📌 オーバーレイプレビュー */
+iframe.overlay-preview {
+  width: 100%;
+  height: 300px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: #000;
+  margin-top: 14px;
+}
+footer { max-width: 1180px; margin: 0 auto; padding: 0 24px 32px; color: var(--muted); font-size: 13px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>🛠️ きがけっと つどい（Kigaketto Tsudoi）</h1>
+  <p class="lead">気が利く道具を、ポケットに。Discord運営・配信・創作の小さな道具10点セット（v0.1.0）。外部通信なしで動きます。Webhook送信だけは、あなたが入力したURLへ送信します。</p>
+  <nav class="tabs" id="tabs">
+    <button data-tab="perm" class="active">🔐 権限シミュレーター</button>
+    <button data-tab="time">🕐 時刻タグ</button>
+    <button data-tab="embed">🧩 Embedプレビュー</button>
+    <button data-tab="color">🎨 ロール色判定</button>
+    <button data-tab="emoji">😀 絵文字棚卸し</button>
+    <button data-tab="webhook">📣 Webhook定型</button>
+    <button data-tab="mute">🎙️ ミュート警告</button>
+    <button data-tab="overlay">🖥️ オーバーレイ生成</button>
+    <button data-tab="notation">✍️ 表記ゆれ</button>
+    <button data-tab="font">🔤 フォント比較</button>
+  </nav>
+</header>
+
+<main>
+<!-- 📌 19. Discord権限シミュレーター -->
+<section class="panel active" id="panel-perm">
+  <h2>🔐 Discord権限シミュレーター</h2>
+  <p class="note">ロールが持つ権限にチェックを入れ、チャンネル側の上書き（許可／拒否）を選ぶと、実効権限を計算します。管理者とサーバー所有者は上書きを迂回します。</p>
+  <div class="grid2">
+    <div>
+      <label for="perm-bitfield">権限ビットフィールド（数値）から読み込む</label>
+      <input type="text" id="perm-bitfield" placeholder="例: 1099323942912">
+    </div>
+    <div>
+      <label><input type="checkbox" id="perm-owner"> サーバー所有者として計算する</label>
+      <button class="sub" id="perm-apply-bitfield">ビットフィールドを反映</button>
+    </div>
+  </div>
+  <table>
+    <thead><tr><th>権限</th><th>ロールで付与</th><th>チャンネル上書き</th><th>結果</th></tr></thead>
+    <tbody id="perm-rows"></tbody>
+  </table>
+  <div class="result" id="perm-summary"></div>
+</section>
+
+<!-- 📌 20. Discord時刻タグ生成 -->
+<section class="panel" id="panel-time">
+  <h2>🕐 Discord時刻タグ生成</h2>
+  <p class="note">日時を選ぶと、見る人のタイムゾーンで表示される時刻タグを全形式生成します。</p>
+  <div class="grid2">
+    <div>
+      <label for="time-input">日時</label>
+      <input type="datetime-local" id="time-input">
+    </div>
+    <div>
+      <button class="sub" id="time-now">現在時刻を入れる</button>
+      <button class="sub" id="time-plus-hour">1時間後</button>
+    </div>
+  </div>
+  <div class="result" id="time-result"></div>
+</section>
+
+<!-- 📌 21. Embedプレビュー -->
+<section class="panel" id="panel-embed">
+  <h2>🧩 Embedプレビュー</h2>
+  <p class="note">フォームでもJSONでも入力できます。JSONはWebhook形式（<code>{ "embeds": [...] }</code>）にも対応します。</p>
+  <div class="grid2">
+    <div>
+      <label for="embed-author">作成者名</label>
+      <input type="text" id="embed-author" placeholder="お知らせBot">
+      <label for="embed-title">タイトル</label>
+      <input type="text" id="embed-title" placeholder="イベント開催のお知らせ">
+      <label for="embed-desc">説明</label>
+      <textarea id="embed-desc" placeholder="本文をここに書きます"></textarea>
+      <div class="grid2">
+        <div>
+          <label for="embed-color">色</label>
+          <input type="color" id="embed-color" value="#5865f2">
+        </div>
+        <div>
+          <label for="embed-footer">フッター</label>
+          <input type="text" id="embed-footer" placeholder="つどい運営">
+        </div>
+      </div>
+      <label for="embed-image">画像URL（任意）</label>
+      <input type="url" id="embed-image" placeholder="https://example.com/image.png">
+      <label for="embed-fields">フィールド（1行に「名前 | 値 | inline」）</label>
+      <textarea id="embed-fields" placeholder="日時 | 12月25日 21時 | inline&#10;場所 | ボイスチャンネル | inline"></textarea>
+      <button class="action" id="embed-from-form">フォームからプレビュー</button>
+    </div>
+    <div>
+      <label for="embed-json">JSON入力</label>
+      <textarea id="embed-json" style="min-height: 260px;" placeholder='{ "title": "タイトル", "description": "説明", "color": 5793266 }'></textarea>
+      <button class="action" id="embed-from-json">JSONからプレビュー</button>
+      <button class="sub" id="embed-copy-json">現在のJSONをコピー</button>
+    </div>
+  </div>
+  <h3>プレビュー</h3>
+  <div id="embed-preview-area"><p class="note">まだプレビューがありません。</p></div>
+  <div id="embed-warnings"></div>
+</section>
+
+<!-- 📌 22. ロール色コントラスト判定 -->
+<section class="panel" id="panel-color">
+  <h2>🎨 ロール色コントラスト判定</h2>
+  <p class="note">ロール色がライト／ダーク背景で読めるかをWCAGコントラスト比で判定し、合格する代替色を提案します。</p>
+  <div class="grid2">
+    <div>
+      <label for="color-picker">色を選ぶ</label>
+      <input type="color" id="color-picker" value="#5865f2">
+    </div>
+    <div>
+      <label for="color-hex">16進表記</label>
+      <input type="text" id="color-hex" value="#5865f2">
+    </div>
+  </div>
+  <div class="result" id="color-result"></div>
+</section>
+
+<!-- 📌 23. 絵文字・スタンプ棚卸し -->
+<section class="panel" id="panel-emoji">
+  <h2>😀 絵文字・スタンプ棚卸し</h2>
+  <p class="note">名前と使用回数のJSON／CSVを貼り付けると、未使用・低使用を一覧化します。Botトークンは扱いません。使用回数はBotや集計ツールから書き出したデータを使ってください。</p>
+  <label for="emoji-input">JSON または CSV（name,count,type）</label>
+  <textarea id="emoji-input" placeholder="name,count,type&#10;happy,120,絵文字&#10;sleepy,0,絵文字"></textarea>
+  <div class="grid2">
+    <div>
+      <label for="emoji-threshold">低使用とみなす上限（回）</label>
+      <input type="number" id="emoji-threshold" value="5" min="0">
+    </div>
+    <div>
+      <label for="emoji-file">ファイルから読み込む</label>
+      <input type="file" id="emoji-file" accept=".json,.csv,.txt">
+    </div>
+  </div>
+  <button class="action" id="emoji-analyze">棚卸しする</button>
+  <button class="sub" id="emoji-sample">サンプルを入れる</button>
+  <div class="result" id="emoji-result"></div>
+</section>
+
+<!-- 📌 24. Webhook定型送信 -->
+<section class="panel" id="panel-webhook">
+  <h2>📣 Webhook定型送信</h2>
+  <div class="warn-box">⚠️ Webhook URLは秘密情報です。知っている人は誰でもそのチャンネルへ投稿できます。URLはこのブラウザのlocalStorageにも保存しません。共有PCでは使わないでください。</div>
+  <label for="webhook-url">Webhook URL（保存されません）</label>
+  <input type="password" id="webhook-url" placeholder="https://discord.com/api/webhooks/...">
+  <div class="grid2">
+    <div>
+      <label for="webhook-template-name">テンプレート名</label>
+      <input type="text" id="webhook-template-name" placeholder="定例お知らせ">
+    </div>
+    <div>
+      <label for="webhook-template-list">保存済みテンプレート</label>
+      <select id="webhook-template-list"></select>
+    </div>
+  </div>
+  <div class="grid2">
+    <div>
+      <label for="webhook-username">表示名（任意）</label>
+      <input type="text" id="webhook-username" placeholder="お知らせ">
+    </div>
+    <div>
+      <label for="webhook-avatar">アイコンURL（任意）</label>
+      <input type="url" id="webhook-avatar" placeholder="https://example.com/icon.png">
+    </div>
+  </div>
+  <label for="webhook-content">本文（{date} {time} {datetime} {server} が使えます）</label>
+  <textarea id="webhook-content" placeholder="【お知らせ】{date} の定例会は21時からです"></textarea>
+  <div class="grid2">
+    <div>
+      <label for="webhook-server">変数 {server} の値</label>
+      <input type="text" id="webhook-server" placeholder="つどいの場">
+    </div>
+    <div>
+      <label for="webhook-embed-title">Embedタイトル（任意）</label>
+      <input type="text" id="webhook-embed-title">
+    </div>
+  </div>
+  <label for="webhook-embed-desc">Embed説明（任意）</label>
+  <textarea id="webhook-embed-desc" style="min-height: 70px;"></textarea>
+  <button class="sub" id="webhook-save">テンプレートを保存</button>
+  <button class="sub" id="webhook-load">読み込む</button>
+  <button class="sub" id="webhook-delete">削除</button>
+  <button class="sub" id="webhook-preview-btn">送信内容をプレビュー</button>
+  <button class="action" id="webhook-send">送信する</button>
+  <div class="result" id="webhook-result"></div>
+</section>
+
+<!-- 📌 25. 配信ミュート警告 -->
+<section class="panel" id="panel-mute">
+  <h2>🎙️ 配信ミュート警告</h2>
+  <p class="note">手動インジケーターです。OBSやマイクの状態を自動検知する連携には対応していません。ボタンか <kbd>M</kbd> キーで切り替えて、配信画面の端に置いてください。</p>
+  <div class="mute-display muted" id="mute-display">
+    <div class="big" id="mute-big">🔇 ミュート中</div>
+    <div class="sub-text" id="mute-since">状態を切り替えると経過時間を表示します</div>
+  </div>
+  <button class="action" id="mute-toggle">状態を切り替える（Mキー）</button>
+  <h3>切り替え履歴</h3>
+  <div id="mute-log"><p class="note">まだ履歴がありません。</p></div>
+</section>
+
+<!-- 📌 26. 配信オーバーレイ生成 -->
+<section class="panel" id="panel-overlay">
+  <h2>🖥️ 配信オーバーレイ生成</h2>
+  <p class="note">時計・休憩タイマー・カウントダウンの単体HTMLを生成します。ダウンロードしてOBSのブラウザソースに指定してください。</p>
+  <div class="grid3">
+    <div>
+      <label for="overlay-type">種類</label>
+      <select id="overlay-type">
+        <option value="clock">時計</option>
+        <option value="break">休憩タイマー</option>
+        <option value="countdown">カウントダウン（日時指定）</option>
+      </select>
+    </div>
+    <div>
+      <label for="overlay-title">見出し</label>
+      <input type="text" id="overlay-title" value="現在時刻">
+    </div>
+    <div>
+      <label for="overlay-duration">休憩時間（分）</label>
+      <input type="number" id="overlay-duration" value="5" min="1">
+    </div>
+  </div>
+  <div class="grid3">
+    <div>
+      <label for="overlay-target">カウントダウン先の日時</label>
+      <input type="datetime-local" id="overlay-target">
+    </div>
+    <div>
+      <label for="overlay-color">文字色</label>
+      <input type="color" id="overlay-color" value="#ffffff">
+    </div>
+    <div>
+      <label for="overlay-bg">背景色</label>
+      <input type="color" id="overlay-bg" value="#111827">
+    </div>
+  </div>
+  <label for="overlay-size">文字サイズ（px）</label>
+  <input type="number" id="overlay-size" value="96" min="24" max="200">
+  <button class="action" id="overlay-generate">プレビュー更新</button>
+  <button class="sub" id="overlay-download">HTMLをダウンロード</button>
+  <iframe class="overlay-preview" id="overlay-preview" title="オーバーレイプレビュー"></iframe>
+</section>
+
+<!-- 📌 27. 表記ゆれチェッカー -->
+<section class="panel" id="panel-notation">
+  <h2>✍️ 表記ゆれチェッカー</h2>
+  <p class="note">漢字の開き、送り仮名、三点リーダ、単位表記などの「候補」を検出します。文脈によっては正しい表記も含まれるため、最終判断は書き手が行ってください。</p>
+  <label for="notation-input">原稿テキスト</label>
+  <textarea id="notation-input" style="min-height: 180px;" placeholder="原稿を貼り付けてください"></textarea>
+  <button class="action" id="notation-check">チェックする</button>
+  <button class="sub" id="notation-sample">サンプルを入れる</button>
+  <div class="result" id="notation-result"></div>
+</section>
+
+<!-- 📌 28. フォント比較 -->
+<section class="panel" id="panel-font">
+  <h2>🔤 フォント比較</h2>
+  <p class="note">この端末にインストールされているフォントだけが実際に表示されます。入っていないフォントは代替フォントで表示されます。</p>
+  <label for="font-sample">サンプル文章</label>
+  <input type="text" id="font-sample" value="夜凪の月明かり 1234567890 ABCabc あいうえお">
+  <div class="grid2">
+    <div>
+      <label for="font-list">フォント名（1行に1つ）</label>
+      <textarea id="font-list">Yu Gothic UI
+Meiryo
+Hiragino Kaku Gothic ProN
+Noto Sans JP
+Yu Mincho
+MS Mincho
+Consolas
+Arial</textarea>
+    </div>
+    <div>
+      <label for="font-size">文字サイズ（px）</label>
+      <input type="number" id="font-size" value="28" min="12" max="96">
+      <button class="action" id="font-render">比較表示する</button>
+    </div>
+  </div>
+  <div class="result" id="font-result"></div>
+</section>
+</main>
+
+<footer>きがけっと つどい（Kigaketto Tsudoi） v0.1.0 ／ MIT License ／ 入力データはブラウザ内でのみ処理されます（Webhook送信を除く）</footer>
+
+<script src="logic.js"></script>
+<script>
+// 📌 道具箱UIの制御
+(function () {
+  'use strict';
+  const L = window.KigakettoTsudoi;
+  const $ = (id) => document.getElementById(id);
+  const esc = L.escapeHtml;
+
+  // 📌 タブ切り替え
+  document.querySelectorAll('#tabs button').forEach((button) => {
+    button.addEventListener('click', () => {
+      document.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('active', b === button));
+      document.querySelectorAll('section.panel').forEach((panel) => {
+        panel.classList.toggle('active', panel.id === `panel-${button.dataset.tab}`);
+      });
+    });
+  });
+
+  // 📌 クリップボードへコピーする共通処理
+  async function copyText(text, button) {
+    try {
+      await navigator.clipboard.writeText(text);
+      if (button) {
+        const original = button.textContent;
+        button.textContent = 'コピー済み';
+        setTimeout(() => { button.textContent = original; }, 1200);
+      }
+    } catch {
+      window.prompt('コピーしてください', text);
+    }
+  }
+
+  // 🔐 19. 権限シミュレーターの行を生成する
+  const permRows = $('perm-rows');
+  permRows.innerHTML = L.PERMISSIONS.map((perm) => `
+    <tr>
+      <td>${esc(perm.label)} <span class="note">(${perm.bit})</span></td>
+      <td><input type="checkbox" class="perm-base" value="${perm.key}" ${['viewChannel', 'sendMessages'].includes(perm.key) ? 'checked' : ''}></td>
+      <td>
+        <select class="perm-overwrite" data-key="${perm.key}">
+          <option value="inherit">継承</option>
+          <option value="allow">許可</option>
+          <option value="deny">拒否</option>
+        </select>
+      </td>
+      <td class="perm-result" data-key="${perm.key}">-</td>
+    </tr>`).join('');
+
+  // 🔐 権限の再計算と表示
+  function updatePermissions() {
+    const baseKeys = [...document.querySelectorAll('.perm-base:checked')].map((el) => el.value);
+    const overwrites = {};
+    document.querySelectorAll('.perm-overwrite').forEach((el) => { overwrites[el.dataset.key] = el.value; });
+    const { permissions, summary, bitfield } = L.computeEffectivePermissions({
+      baseKeys,
+      overwrites,
+      isOwner: $('perm-owner').checked,
+    });
+    document.querySelectorAll('.perm-result').forEach((cell) => {
+      const allowed = permissions[cell.dataset.key];
+      cell.innerHTML = allowed ? '<span class="ok">✅ 可能</span>' : '<span class="ng">🚫 不可</span>';
+    });
+    const badge = (label, value) => `<span class="badge">${label}: ${value ? '✅' : '🚫'}</span>`;
+    $('perm-summary').innerHTML = `
+      <p>${badge('閲覧', summary.canView)}${badge('送信', summary.canSend)}${badge('管理', summary.canManage)}${badge('モデレーション', summary.canModerate)}${badge('管理者扱い', summary.isAdmin)}</p>
+      <p class="note">ロール権限のビットフィールド: <code>${esc(bitfield)}</code></p>`;
+  }
+  document.querySelectorAll('.perm-base, .perm-overwrite').forEach((el) => el.addEventListener('change', updatePermissions));
+  $('perm-owner').addEventListener('change', updatePermissions);
+  $('perm-apply-bitfield').addEventListener('click', () => {
+    const keys = new Set(L.bitfieldToPermissionKeys($('perm-bitfield').value));
+    document.querySelectorAll('.perm-base').forEach((el) => { el.checked = keys.has(el.value); });
+    updatePermissions();
+  });
+  updatePermissions();
+
+  // 🕐 20. 時刻タグの生成と表示
+  function updateTimeTags() {
+    const value = $('time-input').value;
+    if (!value) { $('time-result').innerHTML = '<p class="note">日時を選んでください。</p>'; return; }
+    try {
+      const tags = L.generateDiscordTimestampTags(new Date(value));
+      $('time-result').innerHTML = tags.map((item) => `
+        <div class="copy-row">
+          <div class="grow"><strong>${esc(item.label)}</strong> <span class="note">${esc(item.preview)}</span><br><code>${esc(item.tag)}</code></div>
+          <button class="sub small" data-copy="${esc(item.tag)}">コピー</button>
+        </div>`).join('');
+      $('time-result').querySelectorAll('[data-copy]').forEach((button) => {
+        button.addEventListener('click', () => copyText(button.dataset.copy, button));
+      });
+    } catch (error) {
+      $('time-result').innerHTML = `<p class="ng">${esc(error.message)}</p>`;
+    }
+  }
+  function setTimeInput(date) {
+    const pad = (n) => String(n).padStart(2, '0');
+    $('time-input').value = `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+    updateTimeTags();
+  }
+  $('time-input').addEventListener('change', updateTimeTags);
+  $('time-now').addEventListener('click', () => setTimeInput(new Date()));
+  $('time-plus-hour').addEventListener('click', () => setTimeInput(new Date(Date.now() + 3600000)));
+  setTimeInput(new Date(Date.now() + 3600000));
+
+  // 🧩 21. Embedプレビューの描画
+  let currentEmbed = {};
+  function renderEmbed(embed, warnings) {
+    currentEmbed = embed;
+    const fields = (embed.fields || []).map((field) => `
+      <div class="embed-field ${field.inline ? 'inline' : ''}">
+        <div class="fname">${esc(field.name)}</div>
+        <div class="fvalue">${esc(field.value)}</div>
+      </div>`).join('');
+    $('embed-preview-area').innerHTML = `
+      <div class="embed-preview" style="border-left-color: ${esc(embed.color || '#5865f2')}">
+        ${embed.author ? `<div class="embed-author">${esc(embed.author.name)}</div>` : ''}
+        ${embed.title ? `<div class="embed-title">${esc(embed.title)}</div>` : ''}
+        ${embed.description ? `<div class="embed-desc">${esc(embed.description)}</div>` : ''}
+        ${fields ? `<div class="embed-fields">${fields}</div>` : ''}
+        ${embed.image ? `<img class="embed-image" src="${esc(embed.image.url)}" alt="">` : ''}
+        ${embed.footer ? `<div class="embed-footer">${esc(embed.footer.text)}</div>` : ''}
+      </div>`;
+    $('embed-warnings').innerHTML = warnings.length
+      ? `<div class="warn-box">⚠️ ${warnings.map(esc).join('<br>⚠️ ')}</div>`
+      : '';
+  }
+  $('embed-from-form').addEventListener('click', () => {
+    const fields = $('embed-fields').value.split('\n').filter((line) => line.trim()).map((line) => {
+      const [name, value, inline] = line.split('|').map((part) => (part || '').trim());
+      return { name, value, inline: inline === 'inline' };
+    });
+    const { embed, warnings } = L.normalizeEmbed({
+      author: { name: $('embed-author').value },
+      title: $('embed-title').value,
+      description: $('embed-desc').value,
+      color: $('embed-color').value,
+      footer: { text: $('embed-footer').value },
+      image: { url: $('embed-image').value },
+      fields,
+    });
+    renderEmbed(embed, warnings);
+  });
+  $('embed-from-json').addEventListener('click', () => {
+    const { embed, warnings } = L.normalizeEmbed($('embed-json').value);
+    renderEmbed(embed, warnings);
+  });
+  $('embed-copy-json').addEventListener('click', (event) => {
+    const apiEmbed = { ...currentEmbed };
+    if (apiEmbed.color) apiEmbed.color = parseInt(apiEmbed.color.slice(1), 16);
+    copyText(JSON.stringify(apiEmbed, null, 2), event.currentTarget);
+  });
+
+  // 🎨 22. ロール色判定の表示
+  function updateColor() {
+    const hex = $('color-hex').value;
+    try {
+      const { color, results } = L.evaluateRoleColor(hex);
+      $('color-picker').value = color;
+      $('color-result').innerHTML = `<div class="color-cards">${results.map((item) => `
+        <div class="color-card" style="background: ${item.background}">
+          <div class="sample-name" style="color: ${color}">サンプル名前</div>
+          <p style="color: ${item.background === '#ffffff' ? '#313338' : '#f2f3f5'}">
+            ${esc(item.label)}（${item.background}）<br>
+            コントラスト比 <strong>${item.ratio.toFixed(2)}</strong> ／ ${esc(item.grade)}
+          </p>
+          ${item.passesAA
+            ? '<p class="ok">✅ この背景では合格です</p>'
+            : `<p><span class="swatch" style="background: ${item.suggestion}"></span><code style="color: ${item.background === '#ffffff' ? '#313338' : '#f2f3f5'}">${item.suggestion}</code>
+               <button class="sub small" data-copy="${item.suggestion}">代替色をコピー</button></p>`}
+        </div>`).join('')}</div>`;
+      $('color-result').querySelectorAll('[data-copy]').forEach((button) => {
+        button.addEventListener('click', () => copyText(button.dataset.copy, button));
+      });
+    } catch (error) {
+      $('color-result').innerHTML = `<p class="ng">${esc(error.message)}</p>`;
+    }
+  }
+  $('color-picker').addEventListener('input', () => { $('color-hex').value = $('color-picker').value; updateColor(); });
+  $('color-hex').addEventListener('input', updateColor);
+  updateColor();
+
+  // 😀 23. 絵文字棚卸しの表示
+  function inventoryTable(title, items) {
+    if (!items.length) return `<h3>${esc(title)}</h3><p class="note">該当なし</p>`;
+    return `<h3>${esc(title)}（${items.length}件）</h3>
+      <table><thead><tr><th>名前</th><th>種別</th><th>使用回数</th></tr></thead>
+      <tbody>${items.map((item) => `<tr><td>${esc(item.name)}</td><td>${esc(item.type)}</td><td>${item.count}</td></tr>`).join('')}</tbody></table>`;
+  }
+  $('emoji-analyze').addEventListener('click', () => {
+    try {
+      const items = L.parseEmojiInventory($('emoji-input').value);
+      const result = L.analyzeEmojiInventory(items, Number($('emoji-threshold').value));
+      $('emoji-result').innerHTML = `
+        <p><span class="badge">合計 ${result.total}件</span><span class="badge">総使用回数 ${result.totalUses}</span>
+        <span class="badge">未使用 ${result.unused.length}件</span><span class="badge">低使用 ${result.low.length}件</span></p>
+        ${inventoryTable('未使用（削除・差し替え候補）', result.unused)}
+        ${inventoryTable(`低使用（${result.threshold}回以下）`, result.low)}
+        ${inventoryTable('よく使われている', [...result.active].reverse())}`;
+    } catch (error) {
+      $('emoji-result').innerHTML = `<p class="ng">読み取りに失敗しました: ${esc(error.message)}</p>`;
+    }
+  });
+  $('emoji-sample').addEventListener('click', () => {
+    $('emoji-input').value = 'name,count,type\nhappy,320,絵文字\nsleepy,0,絵文字\nwave,3,絵文字\nparty,98,スタンプ\nold_stamp,1,スタンプ\nsparkle,45,絵文字';
+  });
+  $('emoji-file').addEventListener('change', async (event) => {
+    const file = event.target.files[0];
+    if (file) $('emoji-input').value = await file.text();
+  });
+
+  // 📣 24. Webhook定型の保存と送信
+  const TEMPLATE_KEY = 'kigaketto-tsudoi:webhook-templates';
+  function loadTemplates() {
+    try { return JSON.parse(localStorage.getItem(TEMPLATE_KEY) || '{}'); } catch { return {}; }
+  }
+  function refreshTemplateList() {
+    const names = Object.keys(loadTemplates());
+    $('webhook-template-list').innerHTML = names.length
+      ? names.map((name) => `<option value="${esc(name)}">${esc(name)}</option>`).join('')
+      : '<option value="">（保存済みなし）</option>';
+  }
+  function collectTemplate() {
+    return {
+      username: $('webhook-username').value,
+      avatarUrl: $('webhook-avatar').value,
+      content: $('webhook-content').value,
+      server: $('webhook-server').value,
+      embedTitle: $('webhook-embed-title').value,
+      embedDesc: $('webhook-embed-desc').value,
+    };
+  }
+  function buildCurrentPayload() {
+    const template = collectTemplate();
+    return L.buildWebhookPayload({
+      content: template.content,
+      username: template.username,
+      avatarUrl: template.avatarUrl,
+      variables: { server: template.server },
+      embed: { title: template.embedTitle, description: L.applyTemplateVariables(template.embedDesc, { server: template.server }) },
+    });
+  }
+  $('webhook-save').addEventListener('click', () => {
+    const name = $('webhook-template-name').value.trim();
+    if (!name) { $('webhook-result').innerHTML = '<p class="ng">テンプレート名を入れてください。</p>'; return; }
+    const templates = loadTemplates();
+    templates[name] = collectTemplate();
+    localStorage.setItem(TEMPLATE_KEY, JSON.stringify(templates));
+    refreshTemplateList();
+    $('webhook-result').innerHTML = `<p class="ok">✅ テンプレート「${esc(name)}」を保存しました（Webhook URLは保存していません）。</p>`;
+  });
+  $('webhook-load').addEventListener('click', () => {
+    const name = $('webhook-template-list').value;
+    const template = loadTemplates()[name];
+    if (!template) return;
+    $('webhook-template-name').value = name;
+    $('webhook-username').value = template.username || '';
+    $('webhook-avatar').value = template.avatarUrl || '';
+    $('webhook-content').value = template.content || '';
+    $('webhook-server').value = template.server || '';
+    $('webhook-embed-title').value = template.embedTitle || '';
+    $('webhook-embed-desc').value = template.embedDesc || '';
+  });
+  $('webhook-delete').addEventListener('click', () => {
+    const name = $('webhook-template-list').value;
+    const templates = loadTemplates();
+    delete templates[name];
+    localStorage.setItem(TEMPLATE_KEY, JSON.stringify(templates));
+    refreshTemplateList();
+  });
+  $('webhook-preview-btn').addEventListener('click', () => {
+    const { payload, warnings } = buildCurrentPayload();
+    $('webhook-result').innerHTML = `
+      ${warnings.length ? `<div class="warn-box">⚠️ ${warnings.map(esc).join('<br>⚠️ ')}</div>` : ''}
+      <pre>${esc(JSON.stringify(payload, null, 2))}</pre>`;
+  });
+  $('webhook-send').addEventListener('click', async () => {
+    const url = $('webhook-url').value.trim();
+    const { payload, warnings } = buildCurrentPayload();
+    if (!L.isLikelyWebhookUrl(url)) {
+      $('webhook-result').innerHTML = '<p class="ng">Webhook URLの形が正しくありません。</p>';
+      return;
+    }
+    if (warnings.length && !window.confirm(`警告があります:\n${warnings.join('\n')}\n\nこのまま送信しますか？`)) return;
+    if (!window.confirm('Webhookへ送信します。よろしいですか？')) return;
+    try {
+      const response = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      $('webhook-result').innerHTML = response.ok
+        ? '<p class="ok">✅ 送信しました。</p>'
+        : `<p class="ng">送信に失敗しました（HTTP ${response.status}）。</p>`;
+    } catch (error) {
+      $('webhook-result').innerHTML = `<p class="ng">送信に失敗しました: ${esc(error.message)}</p>`;
+    }
+  });
+  refreshTemplateList();
+
+  // 🎙️ 25. ミュート表示の切り替え
+  let muteState = 'muted';
+  let muteChangedAt = Date.now();
+  const muteHistory = [];
+  function renderMute() {
+    const display = $('mute-display');
+    display.className = `mute-display ${muteState}`;
+    $('mute-big').textContent = muteState === 'muted' ? '🔇 ミュート中' : '🎙️ 配信中（音声ON）';
+  }
+  function toggleMute() {
+    muteState = L.nextMuteState(muteState);
+    muteChangedAt = Date.now();
+    muteHistory.unshift({ state: muteState, at: new Date() });
+    renderMute();
+    $('mute-log').innerHTML = muteHistory.slice(0, 10).map((entry) =>
+      `<div class="copy-row"><span>${entry.state === 'muted' ? '🔇 ミュート中' : '🎙️ 音声ON'}</span><span class="note">${esc(entry.at.toLocaleTimeString('ja-JP'))}</span></div>`).join('');
+  }
+  setInterval(() => {
+    const seconds = Math.floor((Date.now() - muteChangedAt) / 1000);
+    $('mute-since').textContent = `この状態になってから ${Math.floor(seconds / 60)}分${seconds % 60}秒`;
+  }, 1000);
+  $('mute-toggle').addEventListener('click', toggleMute);
+  document.addEventListener('keydown', (event) => {
+    const tag = document.activeElement && document.activeElement.tagName;
+    if (['INPUT', 'TEXTAREA', 'SELECT'].includes(tag)) return;
+    if (event.key.toLowerCase() === 'm' && $('panel-mute').classList.contains('active')) toggleMute();
+  });
+  renderMute();
+
+  // 🖥️ 26. オーバーレイ生成
+  function currentOverlayHtml() {
+    return L.generateOverlayHtml({
+      type: $('overlay-type').value,
+      title: $('overlay-title').value,
+      durationMinutes: Number($('overlay-duration').value),
+      targetTime: $('overlay-target').value,
+      color: $('overlay-color').value,
+      background: $('overlay-bg').value,
+      fontSize: Number($('overlay-size').value),
+    });
+  }
+  $('overlay-generate').addEventListener('click', () => {
+    $('overlay-preview').srcdoc = currentOverlayHtml();
+  });
+  $('overlay-download').addEventListener('click', () => {
+    const blob = new Blob([currentOverlayHtml()], { type: 'text/html' });
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.download = `overlay-${$('overlay-type').value}.html`;
+    link.click();
+    URL.revokeObjectURL(link.href);
+  });
+  $('overlay-preview').srcdoc = currentOverlayHtml();
+
+  // ✍️ 27. 表記ゆれチェック
+  $('notation-check').addEventListener('click', () => {
+    const { issues, total, byCategory } = L.checkNotation($('notation-input').value);
+    if (!total) {
+      $('notation-result').innerHTML = '<p class="ok">✅ 表記ゆれ候補は見つかりませんでした。</p>';
+      return;
+    }
+    const badges = Object.entries(byCategory).map(([category, count]) =>
+      `<span class="badge">${esc(category)} ${count}件</span>`).join('');
+    $('notation-result').innerHTML = `<p>${badges}</p>
+      <table><thead><tr><th>分類</th><th>該当箇所</th><th>位置</th><th>候補・説明</th></tr></thead>
+      <tbody>${issues.map((issue) => `<tr>
+        <td>${esc(issue.category)}</td>
+        <td><code>${esc(issue.match)}</code></td>
+        <td>${issue.index + 1}文字目</td>
+        <td>→ ${esc(issue.suggestion)}<br><span class="note">${esc(issue.message)}</span></td>
+      </tr>`).join('')}</tbody></table>`;
+  });
+  $('notation-sample').addEventListener('click', () => {
+    $('notation-input').value = '今日は沢山の人が集まり、凄い盛り上がりでした...。荷物は5Kgで、距離は１０kmほど。行なう前に確認して下さい。';
+  });
+
+  // 🔤 28. フォント比較
+  function renderFonts() {
+    const fonts = L.parseFontList($('font-list').value);
+    const sample = $('font-sample').value;
+    const size = Number($('font-size').value) || 28;
+    $('font-result').innerHTML = fonts.map((font) => `
+      <div class="font-card">
+        <div class="font-name">${esc(font)}</div>
+        <div class="font-sample" style="font-family: '${esc(font.replace(/'/g, ''))}', sans-serif; font-size: ${size}px">${esc(sample)}</div>
+      </div>`).join('') || '<p class="note">フォント名を入れてください。</p>';
+  }
+  $('font-render').addEventListener('click', renderFonts);
+  renderFonts();
+})();
+</script>
+</body>
+</html>
