@@ -31,6 +31,11 @@ jobs:
           node-version: ${{ matrix.node-version }}
       - name: 秘密・ブランド混入スキャン
         run: python3 .github/scripts/scan.py
+      # 🔐 ロック一致インストールとロックを読む依存監査
+      - name: ロック一致インストール
+        run: npm ci
+      - name: 依存監査
+        run: npm audit --package-lock-only --audit-level=low
       - name: 構文確認
         run: |
           node --check logic.js

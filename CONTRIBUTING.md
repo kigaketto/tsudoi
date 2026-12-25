@@ -23,3 +23,24 @@
   and commits are GPG-signed.
 - Never write secrets or personal information in issues or pull
   requests; mask them first.
+
+## Dependency updates
+
+- Direct dependencies are pinned in `package.json` and the full resolution
+  is pinned in `package-lock.json`. Install with `npm ci`, which fails if
+  the declaration and the lockfile disagree; do not use a plain
+  `npm install` for verification.
+- Updates arrive as Dependabot pull requests (weekly; minor/patch grouped,
+  major separate, GitHub Actions included). Merge only when CI, including
+  the dependency audit (`npm audit --package-lock-only --audit-level=low`,
+  which reads the lockfile), is green. Review major updates for impact
+  first.
+- To update manually, change `package.json` and `package-lock.json` in the
+  same change (for example with `npm install <name>@<version>`), then pass
+  `npm ci`, the audit above, and the tests. Updating only one side is
+  stopped by `npm ci` in CI.
+- Audit exclusions are allowed one at a time, only when no fixed version
+  exists, with the reason and confirmation date recorded. Remove the
+  exclusion and upgrade once a fix is released.
+- To roll back, revert the update commit so the declaration and lockfile
+  return together. Never revert only one of them.

@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- 依存関係の安定化として、`package-lock.json`を追加し、CIにロック一致インストール（`npm ci`）とロックを読む依存監査（`npm audit --package-lock-only --audit-level=low`）を追加した。Dependabotは週次・minor/patchグループ化（majorは個別）へそろえ、更新・戻し手順をCONTRIBUTINGへ明記した。
+
 ## v0.2.0
 
 - Webhookテンプレートの書き出し・読み込みを追加した。保存済み全件をJSONファイルへ書き出し、別のブラウザや端末で読み込める。読み込み前に対象件数と同名競合を案内し、競合時は上書き・別名保存を選べる。壊れたJSONや想定外の形式では、復旧案内付きのエラーを表示し、保存済みテンプレートは変えない。Webhook URLは書き出しにも読み込みにも含めず、ファイルはブラウザ内だけで処理する（外部通信なし）。バックアップ・移行の考え方はDiscohook（https://github.com/discohook/discohook）を参考にした（文章・コード・素材の転用なし）。

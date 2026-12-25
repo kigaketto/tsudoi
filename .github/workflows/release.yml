@@ -114,7 +114,7 @@ jobs:
           root = f"kigaketto-tsudoi-{base}"
           assets = pathlib.Path("release-assets"); assets.mkdir(exist_ok=True)
           with zipfile.ZipFile(assets / f"{root}.zip", "w", zipfile.ZIP_DEFLATED) as z:
-              for name in ["index.html", "logic.js", "package.json", "README.md", "LICENSE", "CHANGELOG.md"]:
+              for name in ["index.html", "logic.js", "package.json", "package-lock.json", "README.md", "LICENSE", "CHANGELOG.md"]:
                   z.write(name, f"{root}/{name}")
           PY
       # 📝 Release本文を作る（先頭に実機確認・本番反映を明記し、CHANGELOG該当節を転記）
