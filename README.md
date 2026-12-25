@@ -1,55 +1,72 @@
-# きがけっと つどい（Kigaketto Tsudoi）
+# Kigaketto Tsudoi
 
-気が利く道具を、ポケットに。
+[English](README.md) | [日本語](README.ja.md)
 
-Discord運営・配信・創作の小さな道具10点を、タブ切り替えの1画面にまとめたオフライン道具箱です。外部CDNや外部通信は使わず、`index.html` をダブルクリックするだけで開けます。
+Thoughtful tools, in your pocket.
 
-## 使い方
+An offline toolbox that gathers ten small tools for Discord community
+management, streaming, and creative work into one tabbed screen. It uses
+no external CDN and makes no external requests: just open `index.html`.
 
-1. このフォルダごと手元に置きます（`index.html` が `logic.js` を読み込むため、フォルダ単位で使ってください）。
-2. `index.html` をブラウザで開きます。
-3. 上部のタブで道具を切り替えます。
+## Quick start
 
-## 収録している道具
+1. Keep this folder together as-is (`index.html` loads `logic.js`, so use
+   it as a folder).
+2. Open `index.html` in your browser.
+3. Switch tools with the tabs at the top.
 
-| 道具 | 内容 |
+## Included tools
+
+| Tool | What it does |
 | --- | --- |
-| 🔐 Discord権限シミュレーター | ロール権限（チェック／ビットフィールド）とチャンネル上書き（許可／拒否）から、閲覧・送信・管理などの可否を計算します。管理者とサーバー所有者は上書きを迂回します。 |
-| 🕐 Discord時刻タグ生成 | 日時から `<t:...>` の全形式（短い時刻〜相対時間）を生成し、コピーできます。 |
-| 🧩 Embedプレビュー | フォーム入力またはJSON入力（Webhook形式 `{ "embeds": [...] }` にも対応）からDiscord風プレビューを描画し、文字数超過などを警告します。 |
-| 🎨 ロール色コントラスト判定 | ライト／ダーク／サイドバー背景でのWCAGコントラスト比を計算し、AAを満たす代替色を提案します。 |
-| 😀 絵文字・スタンプ棚卸し | 名前・使用回数のJSON／CSVを取り込み、未使用・低使用を一覧化します。Botトークンは扱いません。 |
-| 📣 Webhook定型送信 | テンプレートをlocalStorageに保存し、プレビューしてからWebhook URLへ送信します。`{date}` `{time}` `{datetime}` `{server}` の変数が使えます。 |
-| 🎙️ 配信ミュート警告 | 大きな状態表示と `M` キー切り替えの手動インジケーターです。 |
-| 🖥️ 配信オーバーレイ生成 | 時計・休憩タイマー・カウントダウンの単体HTMLを生成してダウンロードできます。OBSのブラウザソースに指定してください。 |
-| ✍️ 表記ゆれチェッカー | 漢字の開き、送り仮名、三点リーダ、単位表記などの候補を検出します。 |
-| 🔤 フォント比較 | サンプル文章を複数のフォント名で一覧プレビューします。 |
+| 🔐 Discord permission simulator | Computes view / send / manage and similar permissions from role permissions (checkboxes / bitfield) and channel overwrites (allow / deny). Administrators and the server owner bypass overwrites. |
+| 🕐 Discord timestamp tag generator | Generates every `<t:...>` format (short time through relative time) from a date and time, ready to copy. |
+| 🧩 Embed preview | Renders a Discord-style preview from form input or JSON input (including the webhook form `{ "embeds": [...] }`) and warns about character-limit overruns and similar issues. |
+| 🎨 Role color contrast checker | Computes WCAG contrast ratios against light / dark / sidebar backgrounds and suggests alternative colors that meet AA. |
+| 😀 Emoji and sticker inventory | Imports name / usage-count JSON or CSV and lists unused and rarely used items. Bot tokens are not handled. |
+| 📣 Webhook canned messages | Saves templates in localStorage, previews them, and sends them to a webhook URL. The variables `{date}`, `{time}`, `{datetime}`, and `{server}` are available. |
+| 🎙️ Stream mute warning | A large status display with a manual indicator toggled by the `M` key. |
+| 🖥️ Stream overlay generator | Generates and downloads standalone HTML for a clock, break timer, or countdown. Point an OBS browser source at it. |
+| ✍️ Notation inconsistency checker | Detects candidates such as kanji that are usually written in kana, okurigana variants, ellipsis style, and unit notation. |
+| 🔤 Font comparison | Previews sample text in multiple font names side by side. |
 
-## 制限
+## Limitations
 
-- 権限シミュレーターは代表的な権限16種のみを扱います。複数ロールの上書きの合成順序（@everyone → ロール → メンバー）までは再現していません。
-- 絵文字・スタンプの使用回数は自動取得しません。Botや集計ツールから書き出したJSON／CSVを貼り付けてください。
-- 配信ミュート警告は手動インジケーターです。OBSやマイクの状態を自動検知する連携には対応していません。
-- フォント比較は、その端末にインストールされているフォントだけが実際に表示されます。
-- 表記ゆれチェッカーが出すのは「候補」です。文脈によっては正しい表記も含まれるため、最終判断は書き手が行ってください。
-- EmbedプレビューはDiscordの見た目の近似です。Markdownの完全な再現はしていません。
+- The permission simulator covers 16 representative permissions only. It
+  does not reproduce the merge order of overwrites across multiple roles
+  (@everyone → roles → member).
+- Emoji and sticker usage counts are not fetched automatically. Paste
+  JSON / CSV exported from a bot or a counting tool.
+- The stream mute warning is a manual indicator. It does not detect OBS
+  or microphone state automatically.
+- Font comparison only actually renders fonts installed on that device.
+- The notation checker reports candidates. Some may be correct in
+  context, so the final call is the writer's.
+- The embed preview approximates Discord's appearance; Markdown is not
+  reproduced completely.
 
-## プライバシー
+## Privacy
 
-- 入力データはブラウザ内でのみ処理されます。外部へ送信するのは、Webhook定型送信であなたが明示的に送信ボタンを押したときだけです。
-- WebhookテンプレートはブラウザのlocalStorage（キー: `kigaketto-tsudoi:webhook-templates`）に保存されます。Webhook URL自体は保存しません。
-- Webhook URLは秘密情報です。知っている人は誰でもそのチャンネルへ投稿できます。共有PCでは使わないでください。
+- Input data is processed only inside the browser. The only external
+  send is when you explicitly press the send button in the webhook
+  canned-message tool.
+- Webhook templates are saved in the browser's localStorage (key:
+  `kigaketto-tsudoi:webhook-templates`). The webhook URL itself is not
+  saved.
+- A webhook URL is a secret: anyone who knows it can post to that
+  channel. Do not use it on a shared PC.
 
-## 開発
+## Development
 
-純粋ロジックは `logic.js` に分離してあり、ブラウザとNodeの両方から読み込めます。
+The pure logic lives in `logic.js` and can be loaded from both the
+browser and Node.
 
 ```sh
 npm test
-# または
+# or
 node --test "test/*.test.js"
 ```
 
-## ライセンス
+## License
 
-MIT License（Copyright (c) 2026 Kigaketto）。詳細は `LICENSE` を参照してください。
+MIT License (Copyright (c) 2026 Kigaketto). See `LICENSE` for details.
