@@ -24,7 +24,7 @@ no external CDN and makes no external requests: just open `index.html`.
 | 🧩 Embed preview | Renders a Discord-style preview from form input or JSON input (including the webhook form `{ "embeds": [...] }`) and warns about character-limit overruns and similar issues. |
 | 🎨 Role color contrast checker | Computes WCAG contrast ratios against light / dark / sidebar backgrounds and suggests alternative colors that meet AA. |
 | 😀 Emoji and sticker inventory | Imports name / usage-count JSON or CSV and lists unused and rarely used items. Bot tokens are not handled. |
-| 📣 Webhook canned messages | Saves templates in localStorage, previews them, and sends them to a webhook URL. The variables `{date}`, `{time}`, `{datetime}`, and `{server}` are available. |
+| 📣 Webhook canned messages | Saves templates in localStorage, previews them, and sends them to a webhook URL. The variables `{date}`, `{time}`, `{datetime}`, and `{server}` are available. All templates can be exported to a JSON file and imported back (with a count / name-conflict check and overwrite or save-under-a-new-name choice) for backup and migration. |
 | 🎙️ Stream mute warning | A large status display with a manual indicator toggled by the `M` key. |
 | 🖥️ Stream overlay generator | Generates and downloads standalone HTML for a clock, break timer, or countdown. Point an OBS browser source at it. |
 | ✍️ Notation inconsistency checker | Detects candidates such as kanji that are usually written in kana, okurigana variants, ellipsis style, and unit notation. |
@@ -52,7 +52,11 @@ no external CDN and makes no external requests: just open `index.html`.
   canned-message tool.
 - Webhook templates are saved in the browser's localStorage (key:
   `kigaketto-tsudoi:webhook-templates`). The webhook URL itself is not
-  saved.
+  saved, and it is also excluded from exported template files and
+  ignored on import. Export / import files are processed only inside
+  the browser. The backup / migration idea was inspired by Discohook
+  (https://github.com/discohook/discohook); no text, code, or assets
+  were copied.
 - A webhook URL is a secret: anyone who knows it can post to that
   channel. Do not use it on a shared PC.
 

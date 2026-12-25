@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>きがけっと つどい（Kigaketto Tsudoi） v0.1.0</title>
+<title>きがけっと つどい（Kigaketto Tsudoi） v0.2.0</title>
 <style>
 /* 📌 全体の配色とレイアウト */
 :root {
@@ -66,7 +66,7 @@ section.panel.active { display: block; }
 /* 📌 フォーム部品 */
 label { display: block; font-size: 14px; color: var(--muted); margin: 12px 0 4px; }
 input[type="text"], input[type="url"], input[type="password"], input[type="number"],
-input[type="datetime-local"], input[type="color"], select, textarea {
+input[type="datetime-local"], input[type="color"], input[type="file"], select, textarea {
   width: 100%;
   background: var(--bg);
   color: var(--text);
@@ -215,13 +215,25 @@ iframe.overlay-preview {
   background: #000;
   margin-top: 14px;
 }
+/* 📌 テンプレート書き出し・読み込み */
+.template-io {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 16px 18px;
+  margin-top: 22px;
+}
+.template-io h3 { margin-top: 0; }
+.template-io .choice-row { display: flex; flex-wrap: wrap; gap: 8px 22px; margin: 10px 0 2px; }
+.template-io .choice-row label { display: inline-flex; align-items: center; gap: 7px; margin: 0; color: var(--text); cursor: pointer; }
+.template-io .name-list { word-break: break-all; }
 footer { max-width: 1180px; margin: 0 auto; padding: 0 24px 32px; color: var(--muted); font-size: 13px; }
 </style>
 </head>
 <body>
 <header>
   <h1>🛠️ きがけっと つどい（Kigaketto Tsudoi）</h1>
-  <p class="lead">気が利く道具を、ポケットに。Discord運営・配信・創作の小さな道具10点セット（v0.1.0）。外部通信なしで動きます。Webhook送信だけは、あなたが入力したURLへ送信します。</p>
+  <p class="lead">気が利く道具を、ポケットに。Discord運営・配信・創作の小さな道具10点セット（v0.2.0）。外部通信なしで動きます。Webhook送信だけは、あなたが入力したURLへ送信します。</p>
   <nav class="tabs" id="tabs">
     <button data-tab="perm" class="active">🔐 権限シミュレーター</button>
     <button data-tab="time">🕐 時刻タグ</button>
@@ -399,6 +411,15 @@ footer { max-width: 1180px; margin: 0 auto; padding: 0 24px 32px; color: var(--m
   <button class="sub" id="webhook-preview-btn">送信内容をプレビュー</button>
   <button class="action" id="webhook-send">送信する</button>
   <div class="result" id="webhook-result"></div>
+  <div class="template-io">
+    <h3>📦 テンプレートの書き出し・読み込み</h3>
+    <p class="note">保存済みテンプレート全件をJSONファイルへ書き出して、別のブラウザや端末で読み込めます。ブラウザのデータを消す前のバックアップにも使えます。Webhook URLは書き出しにも読み込みにも含めません。ファイルはこのブラウザ内だけで処理し、外部へ送信しません。</p>
+    <button class="sub" id="webhook-export">全テンプレートをJSONで書き出す</button>
+    <label for="webhook-import-file">書き出したJSONファイルを読み込む</label>
+    <input type="file" id="webhook-import-file" accept=".json,application/json">
+    <div class="result" id="webhook-import-plan"></div>
+    <div class="result" id="webhook-io-result"></div>
+  </div>
 </section>
 
 <!-- 📌 25. 配信ミュート警告 -->
@@ -496,7 +517,7 @@ Arial</textarea>
 </section>
 </main>
 
-<footer>きがけっと つどい（Kigaketto Tsudoi） v0.1.0 ／ MIT License ／ 入力データはブラウザ内でのみ処理されます（Webhook送信を除く）</footer>
+<footer>きがけっと つどい（Kigaketto Tsudoi） v0.2.0 ／ MIT License ／ 入力データはブラウザ内でのみ処理されます（Webhook送信を除く）</footer>
 
 <script src="logic.js"></script>
 <script>
@@ -712,13 +733,21 @@ Arial</textarea>
   // 📣 24. Webhook定型の保存と送信
   const TEMPLATE_KEY = 'kigaketto-tsudoi:webhook-templates';
   function loadTemplates() {
-    try { return JSON.parse(localStorage.getItem(TEMPLATE_KEY) || '{}'); } catch { return {}; }
+    try {
+      const parsed = JSON.parse(localStorage.getItem(TEMPLATE_KEY) || '{}');
+      return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+    } catch { return {}; }
   }
-  function refreshTemplateList() {
+  // 💾 テンプレート一覧をlocalStorageへ保存する（容量不足などは呼び出し側で案内する）
+  function saveTemplates(templates) {
+    localStorage.setItem(TEMPLATE_KEY, JSON.stringify(templates));
+  }
+  function refreshTemplateList(selectedName) {
     const names = Object.keys(loadTemplates());
     $('webhook-template-list').innerHTML = names.length
       ? names.map((name) => `<option value="${esc(name)}">${esc(name)}</option>`).join('')
       : '<option value="">（保存済みなし）</option>';
+    if (selectedName && names.includes(selectedName)) $('webhook-template-list').value = selectedName;
   }
   function collectTemplate() {
     return {
@@ -745,8 +774,13 @@ Arial</textarea>
     if (!name) { $('webhook-result').innerHTML = '<p class="ng">テンプレート名を入れてください。</p>'; return; }
     const templates = loadTemplates();
     templates[name] = collectTemplate();
-    localStorage.setItem(TEMPLATE_KEY, JSON.stringify(templates));
-    refreshTemplateList();
+    try {
+      saveTemplates(templates);
+    } catch {
+      $('webhook-result').innerHTML = '<p class="ng">保存できませんでした。ブラウザの保存容量を確認するか、不要なテンプレートを削除してください。</p>';
+      return;
+    }
+    refreshTemplateList(name);
     $('webhook-result').innerHTML = `<p class="ok">✅ テンプレート「${esc(name)}」を保存しました（Webhook URLは保存していません）。</p>`;
   });
   $('webhook-load').addEventListener('click', () => {
@@ -763,10 +797,17 @@ Arial</textarea>
   });
   $('webhook-delete').addEventListener('click', () => {
     const name = $('webhook-template-list').value;
+    if (!name) return;
     const templates = loadTemplates();
     delete templates[name];
-    localStorage.setItem(TEMPLATE_KEY, JSON.stringify(templates));
+    try {
+      saveTemplates(templates);
+    } catch {
+      $('webhook-result').innerHTML = '<p class="ng">削除を保存できませんでした。ブラウザの保存容量を確認してください。</p>';
+      return;
+    }
     refreshTemplateList();
+    $('webhook-result').innerHTML = `<p class="ok">✅ テンプレート「${esc(name)}」を削除しました。</p>`;
   });
   $('webhook-preview-btn').addEventListener('click', () => {
     const { payload, warnings } = buildCurrentPayload();
@@ -797,6 +838,83 @@ Arial</textarea>
     }
   });
   refreshTemplateList();
+
+  // 📦 24-2. Webhookテンプレートの書き出し・読み込み
+  let pendingImport = null;
+  // 💡 読み込み待ちの状態と案内表示を片付ける
+  function clearPendingImport() {
+    pendingImport = null;
+    $('webhook-import-plan').innerHTML = '';
+    $('webhook-import-file').value = '';
+  }
+  $('webhook-export').addEventListener('click', () => {
+    try {
+      const templates = loadTemplates();
+      const text = L.exportWebhookTemplates(templates);
+      const now = new Date();
+      const pad = (n) => String(n).padStart(2, '0');
+      const stamp = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}`;
+      const blob = new Blob([text], { type: 'application/json' });
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(blob);
+      link.download = `tsudoi-webhook-templates-${stamp}.json`;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+      $('webhook-io-result').innerHTML = `<p class="ok">✅ テンプレート${Object.keys(templates).length}件を書き出しました（Webhook URLは含めていません）。</p>`;
+    } catch (error) {
+      $('webhook-io-result').innerHTML = `<p class="ng">${esc(error.message)}</p>`;
+    }
+  });
+  $('webhook-import-file').addEventListener('change', async (event) => {
+    const file = event.target.files[0];
+    $('webhook-io-result').innerHTML = '';
+    if (!file) { clearPendingImport(); return; }
+    try {
+      const imported = L.parseWebhookTemplateImport(await file.text());
+      const plan = L.planWebhookTemplateImport(loadTemplates(), imported.templates);
+      pendingImport = imported;
+      const conflictNames = plan.conflicts.map((name) => `「${esc(name)}」`).join('、');
+      $('webhook-import-plan').innerHTML = `
+        <p><span class="badge">読み込むテンプレート ${plan.count}件</span><span class="badge">新規 ${plan.newNames.length}件</span><span class="badge">同名の競合 ${plan.conflicts.length}件</span></p>
+        ${imported.warnings.length ? `<div class="warn-box">⚠️ ${imported.warnings.map(esc).join('<br>⚠️ ')}</div>` : ''}
+        ${plan.conflicts.length ? `
+          <p class="name-list">同名のテンプレートが既にあります: ${conflictNames}</p>
+          <div class="choice-row" role="radiogroup" aria-label="同名競合時の扱い">
+            <label><input type="radio" name="webhook-import-strategy" value="rename" checked> 別名で保存する（既存を残す）</label>
+            <label><input type="radio" name="webhook-import-strategy" value="overwrite"> 上書きする（既存を置き換える）</label>
+          </div>` : '<p class="note">同名の競合はありません。そのまま追加します。</p>'}
+        <button class="action" id="webhook-import-apply">読み込みを実行する</button>
+        <button class="sub" id="webhook-import-cancel">やめる</button>`;
+      $('webhook-import-cancel').addEventListener('click', () => {
+        clearPendingImport();
+        $('webhook-io-result').innerHTML = '<p class="note">読み込みを取りやめました。保存済みテンプレートは変わっていません。</p>';
+      });
+      $('webhook-import-apply').addEventListener('click', () => {
+        if (!pendingImport) return;
+        const checked = document.querySelector('input[name="webhook-import-strategy"]:checked');
+        try {
+          const result = L.mergeWebhookTemplates(
+            loadTemplates(), pendingImport.templates, checked ? checked.value : 'rename',
+          );
+          saveTemplates(result.templates);
+          const renamedText = result.renamed.length
+            ? `<br>別名保存: ${result.renamed.map((item) => `「${esc(item.from)}」→「${esc(item.to)}」`).join('、')}`
+            : '';
+          const overwrittenText = result.overwritten.length
+            ? `<br>上書き: ${result.overwritten.map((name) => `「${esc(name)}」`).join('、')}`
+            : '';
+          clearPendingImport();
+          refreshTemplateList();
+          $('webhook-io-result').innerHTML = `<p class="ok">✅ 読み込みが終わりました（新規 ${result.added.length}件、上書き ${result.overwritten.length}件、別名保存 ${result.renamed.length}件）。</p><p class="name-list">${renamedText}${overwrittenText}</p>`;
+        } catch (error) {
+          $('webhook-io-result').innerHTML = `<p class="ng">読み込みを保存できませんでした。ブラウザの保存容量を確認するか、不要なテンプレートを削除してから、もう一度試してください。（${esc(error.message)}）</p>`;
+        }
+      });
+    } catch (error) {
+      clearPendingImport();
+      $('webhook-io-result').innerHTML = `<p class="ng">${esc(error.message)}</p><p class="note">保存済みテンプレートは変わっていません。</p>`;
+    }
+  });
 
   // 🎙️ 25. ミュート表示の切り替え
   let muteState = 'muted';

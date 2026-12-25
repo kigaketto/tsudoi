@@ -411,6 +411,237 @@
     return /^https:\/\/(discord\.com|discordapp\.com)\/api\/webhooks\/\d+\/[\w-]+/.test(String(url || '').trim());
   }
 
+  // 📦 Webhookテンプレート書き出しファイルの形式名と版
+  const WEBHOOK_TEMPLATE_EXPORT_FORMAT = 'kigaketto-tsudoi:webhook-templates';
+  const WEBHOOK_TEMPLATE_EXPORT_VERSION = 1;
+  // 📦 テンプレートとして保持する項目（Webhook URLは含めない）
+  const WEBHOOK_TEMPLATE_FIELDS = ['username', 'avatarUrl', 'content', 'server', 'embedTitle', 'embedDesc'];
+  // 🔐 書き出し・読み込みで必ず除く秘密情報の項目名
+  const WEBHOOK_SECRET_KEYS = new Set([
+    'webhookurl', 'webhook_url', 'webhook', 'url', 'token', 'webhooktoken', 'webhook_token',
+  ]);
+  // 🔐 オブジェクトの原型を汚染しうるため使えないテンプレート名
+  const WEBHOOK_TEMPLATE_FORBIDDEN_NAMES = new Set(['__proto__', 'constructor', 'prototype']);
+  // 📦 読み込みを受け付ける上限（壊れた巨大ファイルで固まらないため）
+  const WEBHOOK_TEMPLATE_IMPORT_MAX_CHARS = 2000000;
+  const WEBHOOK_TEMPLATE_IMPORT_MAX_COUNT = 1000;
+  const WEBHOOK_TEMPLATE_NAME_MAX_CHARS = 200;
+  const WEBHOOK_TEMPLATE_FIELD_MAX_CHARS = 10000;
+
+  // 💡 値が素のオブジェクトかどうかを判定する
+  function isPlainObject(value) {
+    return value !== null && typeof value === 'object' && !Array.isArray(value);
+  }
+
+  // 🔐 文字列中のWebhook URLらしい部分を取り除く
+  function stripWebhookUrls(text) {
+    return String(text).replace(
+      /https:\/\/(?:discord\.com|discordapp\.com)\/api\/webhooks\/\d+\/[\w-]+/g,
+      '',
+    );
+  }
+
+  // 📦 テンプレート名を検査して前後の空白を取り除く
+  function normalizeWebhookTemplateName(name) {
+    if (typeof name !== 'string' || name.trim() === '') {
+      throw new Error('テンプレート名が空の項目があります。名前を入れてから、もう一度試してください。');
+    }
+    const normalized = name.trim();
+    if (normalized.length > WEBHOOK_TEMPLATE_NAME_MAX_CHARS) {
+      throw new Error(`テンプレート名が長すぎます（${WEBHOOK_TEMPLATE_NAME_MAX_CHARS}文字まで）。名前を短くしてから、もう一度試してください。`);
+    }
+    if (WEBHOOK_TEMPLATE_FORBIDDEN_NAMES.has(normalized)) {
+      throw new Error(`テンプレート名「${normalized}」は使えません。別の名前に変えてから、もう一度試してください。`);
+    }
+    return normalized;
+  }
+
+  // 📦 テンプレート1件を保持項目だけへそろえ、Webhook URLを除く
+  function normalizeWebhookTemplate(name, raw, warnings) {
+    if (!isPlainObject(raw)) {
+      throw new Error(`テンプレート「${name}」の中身がオブジェクトではありません。書き出したJSONファイルを編集せず、そのまま選んでください。`);
+    }
+    const keys = Object.keys(raw);
+    const knownKeys = keys.filter((key) => WEBHOOK_TEMPLATE_FIELDS.includes(key));
+    if (keys.length > 0 && knownKeys.length === 0
+      && !keys.some((key) => WEBHOOK_SECRET_KEYS.has(key.toLowerCase()))) {
+      throw new Error(`テンプレート「${name}」に使える項目がありません。書き出したJSONファイルを編集せず、そのまま選んでください。`);
+    }
+    for (const key of keys) {
+      if (WEBHOOK_TEMPLATE_FIELDS.includes(key)) continue;
+      if (WEBHOOK_SECRET_KEYS.has(key.toLowerCase())) {
+        if (warnings) warnings.push(`「${name}」の ${key} は秘密情報のため取り込みませんでした。`);
+      } else if (warnings) {
+        warnings.push(`「${name}」の ${key} は知らない項目のため取り込みませんでした。`);
+      }
+    }
+    const template = {};
+    for (const field of WEBHOOK_TEMPLATE_FIELDS) {
+      const value = raw[field];
+      if (value === undefined || value === null) {
+        template[field] = '';
+        continue;
+      }
+      if (typeof value !== 'string') {
+        throw new Error(`テンプレート「${name}」の ${field} は文字列である必要があります。書き出したJSONファイルを編集せず、そのまま選んでください。`);
+      }
+      if (value.length > WEBHOOK_TEMPLATE_FIELD_MAX_CHARS) {
+        throw new Error(`テンプレート「${name}」の ${field} が長すぎます（${WEBHOOK_TEMPLATE_FIELD_MAX_CHARS}文字まで）。内容を短くしてから、もう一度試してください。`);
+      }
+      const stripped = stripWebhookUrls(value);
+      if (stripped !== value && warnings) {
+        warnings.push(`「${name}」の ${field} に含まれていたWebhook URLは取り込みませんでした。`);
+      }
+      template[field] = stripped;
+    }
+    return template;
+  }
+
+  // 📦 テンプレート一覧（名前→中身）を検査してそろえる
+  function normalizeWebhookTemplates(templates, warnings) {
+    if (!isPlainObject(templates)) {
+      throw new Error('テンプレート一覧の形式が想定と違います。書き出したJSONファイルを編集せず、そのまま選んでください。');
+    }
+    const normalized = {};
+    for (const [rawName, raw] of Object.entries(templates)) {
+      const name = normalizeWebhookTemplateName(rawName);
+      if (Object.prototype.hasOwnProperty.call(normalized, name)) {
+        throw new Error(`テンプレート名「${name}」が重複しています。ファイル内の名前を分けてから、もう一度読み込んでください。`);
+      }
+      normalized[name] = normalizeWebhookTemplate(name, raw, warnings);
+    }
+    return normalized;
+  }
+
+  // 📦 テンプレート一覧を書き出し用JSON文字列へ変換する（Webhook URLは含めない）
+  function exportWebhookTemplates(templates, exportedAt) {
+    const normalized = normalizeWebhookTemplates(templates);
+    const names = Object.keys(normalized).sort((a, b) => a.localeCompare(b, 'ja'));
+    if (names.length === 0) {
+      throw new Error('書き出すテンプレートがありません。先にテンプレートを保存してください。');
+    }
+    let exportedAtText;
+    if (exportedAt instanceof Date) exportedAtText = exportedAt.toISOString();
+    else if (typeof exportedAt === 'string' && exportedAt !== '') exportedAtText = exportedAt;
+    else exportedAtText = new Date().toISOString();
+    return `${JSON.stringify({
+      format: WEBHOOK_TEMPLATE_EXPORT_FORMAT,
+      version: WEBHOOK_TEMPLATE_EXPORT_VERSION,
+      exportedAt: exportedAtText,
+      templates: names.map((name) => ({ name, ...normalized[name] })),
+    }, null, 2)}\n`;
+  }
+
+  // 📦 読み込んだJSON文字列を検査してテンプレート一覧へ変換する
+  function parseWebhookTemplateImport(text) {
+    if (typeof text !== 'string' || text.trim() === '') {
+      throw new Error('ファイルの中身が空です。書き出したJSONファイルを選び直してください。');
+    }
+    if (text.length > WEBHOOK_TEMPLATE_IMPORT_MAX_CHARS) {
+      throw new Error('ファイルが大きすぎます。テンプレートの書き出しファイルかどうかを確認してください。');
+    }
+    let data;
+    try {
+      data = JSON.parse(text);
+    } catch (error) {
+      throw new Error(`JSONとして読めませんでした（${error.message}）。書き出したファイルを編集せず、そのまま選んでください。壊れている場合は、書き出し直したファイルを使ってください。`);
+    }
+    const warnings = [];
+    let entries;
+    if (Array.isArray(data)) {
+      // 💡 テンプレート配列だけの形も受け付ける
+      entries = data;
+    } else if (isPlainObject(data) && ('templates' in data || 'format' in data)) {
+      if ('format' in data && data.format !== WEBHOOK_TEMPLATE_EXPORT_FORMAT) {
+        throw new Error('このファイルはWebhookテンプレートの書き出しファイルではありません。書き出したJSONファイルを選び直してください。');
+      }
+      if ('version' in data
+        && (typeof data.version !== 'number' || data.version < 1
+          || data.version > WEBHOOK_TEMPLATE_EXPORT_VERSION)) {
+        throw new Error('このファイルの形式の版に対応していません。新しい版の道具で読み込むか、書き出し直してください。');
+      }
+      if (Array.isArray(data.templates)) entries = data.templates;
+      else if (isPlainObject(data.templates)) {
+        entries = Object.entries(data.templates).map(([name, raw]) => (
+          isPlainObject(raw) ? { name, ...raw } : { name, value: raw }
+        ));
+      } else {
+        throw new Error('テンプレート一覧が見つかりません。書き出したJSONファイルを編集せず、そのまま選んでください。');
+      }
+    } else if (isPlainObject(data)) {
+      // 💡 名前→中身の対応表だけの形（localStorageの中身など）も受け付ける
+      entries = Object.entries(data).map(([name, raw]) => (
+        isPlainObject(raw) ? { name, ...raw } : { name, value: raw }
+      ));
+    } else {
+      throw new Error('想定と違う形式です。書き出したJSONファイルを編集せず、そのまま選んでください。');
+    }
+    if (entries.length === 0) {
+      throw new Error('テンプレートが0件です。書き出したJSONファイルを選び直してください。');
+    }
+    if (entries.length > WEBHOOK_TEMPLATE_IMPORT_MAX_COUNT) {
+      throw new Error(`テンプレートが多すぎます（${WEBHOOK_TEMPLATE_IMPORT_MAX_COUNT}件まで）。ファイルを分けて読み込んでください。`);
+    }
+    const templates = {};
+    for (const entry of entries) {
+      if (!isPlainObject(entry)) {
+        throw new Error('テンプレートの項目がオブジェクトではありません。書き出したJSONファイルを編集せず、そのまま選んでください。');
+      }
+      const name = normalizeWebhookTemplateName(entry.name);
+      if (Object.prototype.hasOwnProperty.call(templates, name)) {
+        throw new Error(`テンプレート名「${name}」がファイル内で重複しています。名前を分けてから、もう一度読み込んでください。`);
+      }
+      const { name: _ignoredName, ...raw } = entry;
+      templates[name] = normalizeWebhookTemplate(name, raw, warnings);
+    }
+    return { templates, count: Object.keys(templates).length, names: Object.keys(templates), warnings };
+  }
+
+  // 📦 読み込み前に件数と同名競合を数える
+  function planWebhookTemplateImport(existingTemplates, importedTemplates) {
+    const existing = normalizeWebhookTemplates(existingTemplates || {});
+    const imported = normalizeWebhookTemplates(importedTemplates || {});
+    const names = Object.keys(imported);
+    const conflicts = names.filter((name) => Object.prototype.hasOwnProperty.call(existing, name));
+    const newNames = names.filter((name) => !Object.prototype.hasOwnProperty.call(existing, name));
+    return { count: names.length, names, conflicts, newNames };
+  }
+
+  // 📦 読み込んだテンプレートを既存へ取り込む（上書き・別名保存・読み飛ばし）
+  function mergeWebhookTemplates(existingTemplates, importedTemplates, strategy) {
+    const mode = strategy === undefined ? 'rename' : strategy;
+    if (!['overwrite', 'rename', 'skip'].includes(mode)) {
+      throw new Error('競合時の扱いが想定と違います。上書きか別名保存を選んでください。');
+    }
+    const templates = normalizeWebhookTemplates(existingTemplates || {});
+    const imported = normalizeWebhookTemplates(importedTemplates || {});
+    const added = [];
+    const overwritten = [];
+    const renamed = [];
+    const skipped = [];
+    for (const [name, template] of Object.entries(imported)) {
+      if (!Object.prototype.hasOwnProperty.call(templates, name)) {
+        templates[name] = template;
+        added.push(name);
+      } else if (mode === 'overwrite') {
+        templates[name] = template;
+        overwritten.push(name);
+      } else if (mode === 'skip') {
+        skipped.push(name);
+      } else {
+        let candidate = `${name}（読み込み）`;
+        let suffix = 2;
+        while (Object.prototype.hasOwnProperty.call(templates, candidate)) {
+          candidate = `${name}（読み込み${suffix}）`;
+          suffix += 1;
+        }
+        templates[candidate] = template;
+        renamed.push({ from: name, to: candidate });
+      }
+    }
+    return { templates, added, overwritten, renamed, skipped };
+  }
+
   // 🎙️ ミュート表示状態を切り替える
   function nextMuteState(current) {
     return current === 'muted' ? 'live' : 'muted';
@@ -591,6 +822,12 @@
     applyTemplateVariables,
     buildWebhookPayload,
     isLikelyWebhookUrl,
+    WEBHOOK_TEMPLATE_EXPORT_FORMAT,
+    WEBHOOK_TEMPLATE_EXPORT_VERSION,
+    exportWebhookTemplates,
+    parseWebhookTemplateImport,
+    planWebhookTemplateImport,
+    mergeWebhookTemplates,
     nextMuteState,
     escapeHtml,
     generateOverlayHtml,

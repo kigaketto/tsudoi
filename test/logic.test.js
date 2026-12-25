@@ -172,6 +172,161 @@ test('Webhook URLらしい形を判定できる', () => {
   assert.equal(L.isLikelyWebhookUrl(''), false);
 });
 
+// 📦 Webhookテンプレート書き出し・読み込みのテスト
+const sampleTemplates = {
+  定例お知らせ: {
+    username: 'お知らせ',
+    avatarUrl: 'https://example.com/icon.png',
+    content: '【お知らせ】{date} の定例会は21時からです',
+    server: 'つどいの場',
+    embedTitle: '定例会',
+    embedDesc: '場所はボイスチャンネルです',
+  },
+  募集: {
+    username: '',
+    avatarUrl: '',
+    content: '{server} で募集します',
+    server: 'つどいの場',
+    embedTitle: '',
+    embedDesc: '',
+  },
+};
+
+test('テンプレートの書き出し→読み込みで内容が一致する', () => {
+  const exported = L.exportWebhookTemplates(sampleTemplates, '2026-12-25T00:00:00.000Z');
+  const parsed = JSON.parse(exported);
+  assert.equal(parsed.format, L.WEBHOOK_TEMPLATE_EXPORT_FORMAT);
+  assert.equal(parsed.version, L.WEBHOOK_TEMPLATE_EXPORT_VERSION);
+  const imported = L.parseWebhookTemplateImport(exported);
+  assert.equal(imported.count, 2);
+  assert.deepEqual(imported.templates, sampleTemplates);
+  assert.deepEqual(imported.warnings, []);
+});
+
+test('書き出しファイルにWebhook URLが含まれない', () => {
+  const secretUrl = 'https://discord.com/api/webhooks/123456789/abcdef-XYZ_123';
+  const exported = L.exportWebhookTemplates({
+    秘密入り: {
+      username: 'お知らせ',
+      avatarUrl: secretUrl,
+      content: `連絡先は ${secretUrl} です`,
+      server: '',
+      embedTitle: '',
+      embedDesc: '',
+      webhookUrl: secretUrl,
+      webhook_url: secretUrl,
+      token: 'secret-token-value',
+    },
+  }, '2026-12-25T00:00:00.000Z');
+  assert.ok(!exported.includes(secretUrl));
+  assert.ok(!exported.includes('/api/webhooks/'));
+  assert.ok(!exported.includes('secret-token-value'));
+  assert.ok(!exported.includes('webhookUrl'));
+  const imported = L.parseWebhookTemplateImport(exported);
+  assert.equal(imported.templates.秘密入り.avatarUrl, '');
+  assert.ok(!imported.templates.秘密入り.content.includes('/api/webhooks/'));
+});
+
+test('読み込み時にWebhook URLの項目を取り込まず警告する', () => {
+  const secretUrl = 'https://discord.com/api/webhooks/123456789/abcdef-XYZ_123';
+  const imported = L.parseWebhookTemplateImport(JSON.stringify({
+    format: L.WEBHOOK_TEMPLATE_EXPORT_FORMAT,
+    version: 1,
+    templates: [{ name: '外部から', content: '本文', webhookUrl: secretUrl, 知らない項目: '値' }],
+  }));
+  assert.equal(imported.count, 1);
+  assert.equal(imported.templates.外部から.content, '本文');
+  assert.ok(!JSON.stringify(imported.templates).includes(secretUrl));
+  assert.equal(imported.warnings.length, 2);
+});
+
+test('名前→中身の対応表だけの形も読み込める', () => {
+  const imported = L.parseWebhookTemplateImport(JSON.stringify(sampleTemplates));
+  assert.equal(imported.count, 2);
+  assert.deepEqual(imported.templates, sampleTemplates);
+});
+
+test('壊れたJSONでは復旧案内付きで失敗する', () => {
+  assert.throws(
+    () => L.parseWebhookTemplateImport('{壊れている'),
+    /JSONとして読めませんでした.*書き出したファイルを編集せず/,
+  );
+  assert.throws(() => L.parseWebhookTemplateImport(''), /中身が空です/);
+  assert.throws(() => L.parseWebhookTemplateImport('42'), /想定と違う形式/);
+});
+
+test('想定外の形式では復旧案内付きで失敗する', () => {
+  assert.throws(
+    () => L.parseWebhookTemplateImport('{"format":"other-tool","version":1,"templates":[]}'),
+    /書き出しファイルではありません/,
+  );
+  assert.throws(
+    () => L.parseWebhookTemplateImport(JSON.stringify({
+      format: L.WEBHOOK_TEMPLATE_EXPORT_FORMAT, version: 99, templates: [],
+    })),
+    /形式の版に対応していません/,
+  );
+  assert.throws(
+    () => L.parseWebhookTemplateImport(JSON.stringify({
+      format: L.WEBHOOK_TEMPLATE_EXPORT_FORMAT, version: 1, templates: [],
+    })),
+    /0件です/,
+  );
+  assert.throws(
+    () => L.parseWebhookTemplateImport('[{"name":"x","content":123}]'),
+    /文字列である必要があります/,
+  );
+  assert.throws(
+    () => L.parseWebhookTemplateImport('[{"name":"同じ","content":"a"},{"name":"同じ","content":"b"}]'),
+    /重複しています/,
+  );
+  assert.throws(
+    () => L.parseWebhookTemplateImport('[{"name":"__proto__","content":"a"}]'),
+    /使えません/,
+  );
+});
+
+test('読み込み前に件数と同名競合を数えられる', () => {
+  const plan = L.planWebhookTemplateImport(sampleTemplates, {
+    定例お知らせ: { content: '新しい本文' },
+    新規: { content: '新規の本文' },
+  });
+  assert.equal(plan.count, 2);
+  assert.deepEqual(plan.conflicts, ['定例お知らせ']);
+  assert.deepEqual(plan.newNames, ['新規']);
+});
+
+test('同名競合を上書きで取り込める', () => {
+  const result = L.mergeWebhookTemplates(sampleTemplates, {
+    定例お知らせ: { content: '上書き後の本文' },
+    新規: { content: '新規の本文' },
+  }, 'overwrite');
+  assert.equal(result.templates.定例お知らせ.content, '上書き後の本文');
+  assert.equal(result.templates.新規.content, '新規の本文');
+  assert.deepEqual(result.overwritten, ['定例お知らせ']);
+  assert.deepEqual(result.added, ['新規']);
+  // 💡 元の一覧は書き換えない
+  assert.equal(sampleTemplates.定例お知らせ.content, '【お知らせ】{date} の定例会は21時からです');
+});
+
+test('同名競合を別名保存で取り込める', () => {
+  const existing = {
+    ...sampleTemplates,
+    '定例お知らせ（読み込み）': { content: '既にある別名' },
+  };
+  const result = L.mergeWebhookTemplates(existing, {
+    定例お知らせ: { content: '読み込んだ本文' },
+  }, 'rename');
+  assert.equal(result.templates.定例お知らせ.content, sampleTemplates.定例お知らせ.content);
+  assert.equal(result.templates['定例お知らせ（読み込み）'].content, '既にある別名');
+  assert.equal(result.templates['定例お知らせ（読み込み2）'].content, '読み込んだ本文');
+  assert.deepEqual(result.renamed, [{ from: '定例お知らせ', to: '定例お知らせ（読み込み2）' }]);
+});
+
+test('テンプレートがなければ書き出しは失敗する', () => {
+  assert.throws(() => L.exportWebhookTemplates({}), /書き出すテンプレートがありません/);
+});
+
 // 🎙️ ミュート表示のテスト
 test('ミュート状態を切り替えられる', () => {
   assert.equal(L.nextMuteState('muted'), 'live');
