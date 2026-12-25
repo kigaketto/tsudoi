@@ -5,13 +5,45 @@ on:
   push:
   pull_request:
 
+# 🔐 CIは読み取りのみ
+permissions:
+  contents: read
+
+# 💡 キャンセルはPRのときだけ（push分は最後まで確認する）
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   test:
+    strategy:
+      fail-fast: false
+      matrix:
+        node-version: ["22", "24"]
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
-          node-version: "22"
+          node-version: ${{ matrix.node-version }}
+      - name: 秘密・ブランド混入スキャン
+        run: python3 .github/scripts/scan.py
+      - name: 構文確認
+        run: |
+          node --check logic.js
+          node --check test/logic.test.js
+          test -s index.html
       - name: テスト
-        run: npm test
+        shell: bash
+        run: |
+          set -o pipefail
+          npm test 2>&1 | tee test-output.log
+          count="$(sed -n 's/^# tests \([0-9][0-9]*\)$/\1/p' test-output.log | tail -1)"
+          if [ -z "$count" ] || [ "$count" -eq 0 ]; then
+            echo "::error::テストが0件です（素通り防止）"
+            exit 1
+          fi
+          echo "テスト件数: $count"

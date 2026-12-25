@@ -1,2 +1,13 @@
 # 📌 除外設定
 node_modules/
+
+# 🔐 秘密情報とRelease生成物は管理対象外
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.keystore
+release-assets/
+release-notes.md
+test-output.log
