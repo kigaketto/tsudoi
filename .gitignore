@@ -11,3 +11,4 @@ node_modules/
 release-assets/
 release-notes.md
 test-output.log
+.DS_Store
