@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- READMEを日本語正本へ統一した（日本語: `README.md`、英語: `README.en.md`）。
+
 - 依存関係の安定化として、`package-lock.json`を追加し、CIにロック一致インストール（`npm ci`）とロックを読む依存監査（`npm audit --package-lock-only --audit-level=low`）を追加した。Dependabotは週次・minor/patchグループ化（majorは個別）へそろえ、更新・戻し手順をCONTRIBUTINGへ明記した。
 
 ## v0.2.0
