@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- 構成最適化: 巨大化した `index.html`（約45KB）からスタイルを `style.css`、UI制御スクリプトを `app.js` へ分割し、本体はマークアップだけにした。Releaseの同梱一覧・CIの構文確認・READMEも追随させた。テスト45件通過。`logic.js`（約40KB）はブラウザとNodeの両方から読む単一IIFE構成が前提のため今回は分割していない。
+
 - ドキュメントを日本語正本へ統一した: `CONTRIBUTING.md` は日本語版を正本ファイル名、英語版を `.en.md` とし、言語切替・参照リンクを更新した（旧 `.ja.md` は廃止）
 
 - READMEを日本語正本へ統一した（日本語: `README.md`、英語: `README.en.md`）。

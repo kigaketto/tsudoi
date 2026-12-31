@@ -39,6 +39,7 @@ jobs:
       - name: 構文確認
         run: |
           node --check logic.js
+          node --check app.js
           node --check test/logic.test.js
           test -s index.html
       - name: テスト
